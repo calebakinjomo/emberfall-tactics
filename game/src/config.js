@@ -51,7 +51,7 @@ export const CLASSES = {
   scout: {
     name: 'Scout', glyph: 'S', color: '#4fb3c9', dark: '#2a7183',
     move: 6, range: 1, dmg: 8, def: 0, hp: 22,
-    ability: { name: 'Shadowstep', key: 'shadowstep', cd: 3, text: 'Blink up to 4 tiles, then strike for +4 damage.' },
+    ability: { name: 'Shadowstep', key: 'shadowstep', cd: 3, text: 'Blink up to 4 tiles. Your next strike deals +4 damage.' },
     blurb: 'Fast blade. Flanks, finishes the wounded, slips away.',
   },
 };
@@ -82,6 +82,7 @@ export const COMBAT = {
   minHit: 55,         // hit chance never drops below this
   maxHit: 98,
   variance: 2,        // damage rolls +/- this
+  stepBonus: 4,       // Shadowstep: bonus damage on the next strike after a blink
   killXp: 20,
   assistXp: 6,        // XP for damaging a unit that later dies
   healBase: 12,       // Mend restores this + the Cleric's level

@@ -29,6 +29,7 @@ export function makeUnit(side, cls, x, y, level = 1, nameIndex = 0) {
     def: def.def,
     abilityCd: 0,
     bulwark: 0,      // turns of Bulwark defence remaining
+    stepBonus: 0,    // bonus damage on the next strike after a Shadowstep
     moved: false,    // has moved this turn
     acted: false,    // has attacked / used an ability this turn
     alive: true,
@@ -67,6 +68,7 @@ export function restBetweenMissions(unit, fraction) {
   unit.hp = Math.min(unit.maxHp, unit.hp + Math.ceil(unit.maxHp * fraction));
   unit.abilityCd = 0;
   unit.bulwark = 0;
+  unit.stepBonus = 0;
   unit.moved = false;
   unit.acted = false;
 }

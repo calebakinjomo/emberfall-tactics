@@ -147,6 +147,9 @@ export function combatPreview(state, attacker, target) {
   hit = Math.max(COMBAT.minHit, Math.min(COMBAT.maxHit, hit));
   let dmg = attacker.dmg;
   if (state.terrain[attacker.y][attacker.x] === 'hill') dmg += COMBAT.hillDamageBonus;
+  // A Scout that just Shadowstepped strikes harder: the preview shows the
+  // bonus, so the player sees the combo before committing to it.
+  if (attacker.stepBonus > 0) dmg += attacker.stepBonus;
   const low = Math.max(1, dmg - COMBAT.variance);
   const high = dmg + COMBAT.variance;
   return { hit, dmg, low, high, kill: high >= target.hp, targetHp: target.hp };
@@ -220,6 +223,9 @@ export function doAttack(state, attacker, target, opts = {}) {
       floater(state, target.x, target.y, 'MISS', '#cfd6e4');
       log(state, `${attacker.name} missed ${target.name} — ${preview.hit}% to hit`, 'miss');
     }
+    // The Shadowstep bonus arms exactly one strike: spend it on the first
+    // shot, hit or miss, so a Twin Shot's second arrow is unbonused.
+    attacker.stepBonus = 0;
   }
   state.lastAttack = { attackerId: attacker.id, targetId: target.id, hit: anyHit, dmg: total, killed };
   if (anyHit && !killed) {
@@ -322,6 +328,10 @@ export function doAbility(state, unit, target) {
     unit.y = tile.y;
     unit.moved = true;
     unit.abilityCd = def.ability.cd;
+    // The blink arms the strike: the Scout's next attack deals +4 damage.
+    // (The ability card promises this bonus; before this fix it was never
+    // granted, so the card lied.) The bonus is spent by doAttack.
+    unit.stepBonus = COMBAT.stepBonus;
     log(state, `${unit.name} shadowsteps behind the line`, 'ability');
     floater(state, tile.x, tile.y, 'STEP', '#9be7ff');
     return true;

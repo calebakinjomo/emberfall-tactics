@@ -4,6 +4,7 @@
 // ground and forest; a badly hurt unit falls back toward its healer instead
 // of feeding the player another kill. Abilities fire when they clearly help.
 import { CLASSES } from './config.js';
+import { inBounds } from './maps.js';
 import {
   attackableFrom, burstCells, combatPreview, distance, doAbility, doAttack,
   doMove, reachableTiles, aliveOf, unitAt,
@@ -140,13 +141,88 @@ function tryAbility(state, unit) {
   return false;
 }
 
+/** The tile a Scout should blink to: in striking range of `target` if one exists. */
+function bestShadowstepTile(state, unit, target) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (let dy = -4; dy <= 4; dy += 1) {
+    for (let dx = -4; dx <= 4; dx += 1) {
+      if (Math.abs(dx) + Math.abs(dy) > 4 || (dx === 0 && dy === 0)) continue;
+      const x = unit.x + dx;
+      const y = unit.y + dy;
+      if (!inBounds(x, y)) continue;
+      if (unitAt(state, x, y)) continue;
+      const terrain = state.terrain[y][x];
+      if (terrain === 'rock' || terrain === 'water') continue;
+      let score = -distance({ x, y }, target) * 10;
+      if (distance({ x, y }, target) <= unit.range) score += 200;
+      if (terrain === 'hill') score += 15;
+      if (terrain === 'forest') score += 8;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
+    }
+  }
+  // Only blink when the landing tile can actually strike the target.
+  return best && distance(best, target) <= unit.range ? best : null;
+}
+
+/** The blink tile farthest from `target`, for a Scout retreating. */
+function bestEscapeStep(state, unit, target) {
+  let best = null;
+  let bestScore = -Infinity;
+  for (let dy = -4; dy <= 4; dy += 1) {
+    for (let dx = -4; dx <= 4; dx += 1) {
+      if (Math.abs(dx) + Math.abs(dy) > 4 || (dx === 0 && dy === 0)) continue;
+      const x = unit.x + dx;
+      const y = unit.y + dy;
+      if (!inBounds(x, y)) continue;
+      if (unitAt(state, x, y)) continue;
+      const terrain = state.terrain[y][x];
+      if (terrain === 'rock' || terrain === 'water') continue;
+      let score = distance({ x, y }, target) * 10;
+      if (terrain === 'forest') score += 12;
+      if (terrain === 'hill') score += 8;
+      if (score > bestScore) {
+        bestScore = score;
+        best = { x, y };
+      }
+    }
+  }
+  // Only blink when it actually puts more distance between the Scout and
+  // the foe than standing still.
+  return best && distance(best, target) > distance(unit, target) ? best : null;
+}
+
 /** One enemy unit's full turn. */
 function takeTurn(state, unit) {
   if (!unit.alive || state.over) return;
-  // Badly hurt and not a tank: fall back instead of dying for nothing.
   const foe = nearestFoe(state, unit);
   if (!foe) return;
+  // A killing blow is always worth taking, even for a badly hurt unit —
+  // before this fix a unit under 30% HP walked away from a target its next
+  // shot would have finished. (Arcanists skip this: their burst can kill
+  // several at once, which the plain attack cannot.)
+  const inRange = attackableFrom(state, unit);
+  if (CLASSES[unit.cls].ability.key !== 'burst') {
+    const kill = inRange.find((t) => combatPreview(state, unit, t).kill);
+    if (kill) {
+      doAttack(state, unit, kill);
+      return;
+    }
+  }
+  // Badly hurt and not a tank: fall back instead of dying for nothing.
   if (unit.hp < unit.maxHp * 0.3 && unit.cls !== 'vanguard' && !unit.acted) {
+    // A hurt Scout blinks away when walking cannot put enough distance
+    // between it and the foe — the same ability the player uses to escape.
+    if (unit.cls === 'scout' && unit.abilityCd === 0 && !unit.moved) {
+      const escape = bestEscapeStep(state, unit, foe);
+      if (escape) {
+        doAbility(state, unit, escape);
+        return;
+      }
+    }
     const tile = retreatTile(state, unit);
     if (tile) {
       doMove(state, unit, tile);
@@ -164,9 +240,17 @@ function takeTurn(state, unit) {
     doAttack(state, unit, best);
     return;
   }
+  // A Scout out of reach blinks into striking range instead of walking:
+  // before this fix the Horde's Scouts never used Shadowstep at all, so the
+  // ability only ever helped the player.
+  if (unit.cls === 'scout' && unit.abilityCd === 0 && !unit.acted && !unit.moved) {
+    const step = bestShadowstepTile(state, unit, foe);
+    if (step) doAbility(state, unit, step);
+  }
   // Otherwise advance, then strike if the move brought a target in range.
+  // (A Scout that just blinked has already spent its move.)
   const tile = bestAdvanceTile(state, unit, foe);
-  if (tile) doMove(state, unit, tile);
+  if (tile && !unit.moved) doMove(state, unit, tile);
   targets = attackableFrom(state, unit);
   if (targets.length > 0 && !unit.acted) {
     if (tryAbility(state, unit)) return;

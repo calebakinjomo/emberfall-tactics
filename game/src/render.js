@@ -155,6 +155,9 @@ function drawUnitToken(ctx, state, unit, time) {
   ctx.fillRect(cx - bw / 2, cy + 28, bw * frac, 7);
   if (unit.level > 1) text(ctx, `Lv${unit.level}`, cx, cy - 32, 12, '#ffd166', 'center', '700');
   if (unit.bulwark > 0) text(ctx, '🛡', cx + 24, cy - 24, 14, '#7ec8ff', 'center');
+  // An armed Shadowstep shows on the token, so the bonus is visible on the
+  // board and not only in the unit card.
+  if (unit.stepBonus > 0) text(ctx, `+${unit.stepBonus}`, cx - 26, cy - 24, 13, '#9be7ff', 'center', '800');
   // Action dots under the token: filled = still to act, hollow = spent. The
   // player reads at a glance which Wardens still have a move or an attack.
   if (unit.side === 'player') {
@@ -281,7 +284,8 @@ function drawUnitCard(ctx, state, y0) {
   ctx.fill();
   text(ctx, def.glyph, SIDE_X + 26, y0 + 27, 18, '#fff', 'center', '800');
   text(ctx, `${sel.name} — ${def.name}  Lv${sel.level}`, SIDE_X + 50, y0 + 18, 15, '#f2ead8', 'left', '700');
-  text(ctx, `HP ${sel.hp}/${sel.maxHp}   DMG ${sel.dmg}   RNG ${sel.range}   MOV ${sel.move}`, SIDE_X + 50, y0 + 40, 12, '#c8cdd8', 'left');
+  const stepNote = sel.stepBonus > 0 ? ` · STEP +${sel.stepBonus} on next strike` : '';
+  text(ctx, `HP ${sel.hp}/${sel.maxHp}   DMG ${sel.dmg}   RNG ${sel.range}   MOV ${sel.move}${stepNote}`, SIDE_X + 50, y0 + 40, 12, '#c8cdd8', 'left');
   text(ctx, def.blurb, SIDE_X + 14, y0 + 60, 12, '#9aa3b5', 'left');
   const cd = sel.abilityCd > 0 ? ` (${sel.abilityCd} turns)` : '';
   const abilityLines = wrapText(`Ability — ${def.ability.name}${cd}: ${def.ability.text}`, 62);
